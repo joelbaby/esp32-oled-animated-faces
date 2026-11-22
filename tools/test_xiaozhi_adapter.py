@@ -13,7 +13,8 @@ head = subprocess.check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"]
 versions = json.loads((ROOT / "versions.json").read_text())
 integration = ROOT / "examples/xiaozhi"
 build = ROOT / "build/standard-adapter"
-if head == versions["xiaozhi_v2_6"]["commit"]:
+current = head == versions["xiaozhi_v2_6"]["commit"]
+if current:
     revision = versions["xiaozhi_v2_6"]["version"]
     integration /= revision
     build = build.with_name(f"{build.name}-{revision}")
@@ -38,8 +39,24 @@ for name in ["main/display/oled_display.cc", "main/display/oled_display.h"]:
         raise SystemExit("Adapter differs from reviewed production patch: " + name)
     shutil.copyfile(source, production / source.name)
     assert source.read_bytes() == (production / source.name).read_bytes()
+if current:
+    base_name = "main/display/lvgl_display/lvgl_display.cc"
+    base = subprocess.check_output(["git", "-C", str(checkout), "show", f"{head}:{base_name}"])
+    if base != (checkout / base_name).read_bytes():
+        raise SystemExit("LVGL base display differs from the pinned source")
+    methods = (
+        (b"LvglDisplay::LvglDisplay()", b"bool LvglDisplay::SetTextFont"),
+        (b"LvglDisplay::~LvglDisplay()", b"void LvglDisplay::SetStatus"),
+        (b"void LvglDisplay::ShowNotification(const char* notification", b"void LvglDisplay::UpdateStatusBar"),
+        (b"void LvglDisplay::SetPowerSaveMode(bool on)", b"bool LvglDisplay::SnapshotToJpeg"),
+    )
+    definitions = [b'#include "lvgl_display.h"\n\n']
+    for first, next_method in methods:
+        start = base.index(first)
+        definitions.append(base[start:base.index(next_method, start)])
+    (production / "lvgl_display_methods.cc").write_bytes(b"".join(definitions))
 subprocess.run([a.cmake, "-S", str(ROOT / "tests/xiaozhi"), "-B", str(build),
                 "-DXIAOZHI=" + str(checkout), "-DPRODUCTION=" + str(production),
-                "-DFACES=" + str(ROOT), "-DCMAKE_BUILD_TYPE=Debug"], check=True)
+                "-DFACES=" + str(ROOT), f"-DXIAOZHI_V26={int(current)}", "-DCMAKE_BUILD_TYPE=Debug"], check=True)
 subprocess.run([a.cmake, "--build", str(build), "-j", "4"], check=True)
 subprocess.run([str(build / "adapter_test")], check=True)

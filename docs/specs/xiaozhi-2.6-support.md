@@ -27,3 +27,9 @@ Existing player, asset and decoration checks remain regression coverage. No phys
 ## Delivery
 
 Develop on `codex/xiaozhi-2.6-s3-faces` from `f070910eba0fceed1f8ae74f95fa518d7fc3cc94`. Review standards and spec compliance, then publish the reviewed branch. Keep `main` unchanged. Other feature repositories and the existing custom C3 firmware are out of scope.
+
+## Review clarification
+
+The v2.6.0 adapter must preserve expression/phase through the real base display's sleep/wake calls and safely detach display rendering before panel teardown. Review found that the legacy patch's host stub did not cover these inherited behaviors. Keep the legacy 2.5.3 patch and board example byte-identical; explicitly document those legacy limitations rather than claiming the new fixes apply to it. This task adds corrected v2.6.0 behavior without silently changing the older integration.
+
+The supported installer input is a clean pinned source tree: reject tracked staged or working-tree changes before mutation, including root build files and inherited display classes. Generated build inputs/dependency locks remain subject to the documented target-specific policy.

@@ -62,18 +62,24 @@ adapter implementation** against real LVGL 9.5.0. The copy allows small host hea
 to replace ESP-IDF port/base services without changing production source.
 It does not reimplement the adapter being tested.
 
-The harness supplies a controlled millisecond clock, host mutex/port scheduler,
-fonts and base theme/settings services. It executes the real timer callbacks and
-LVGL rendering: all 884 frames and 21 mappings, alias/fallback, 128×48 polarity and
-unchanged status region, unchanged-frame no-redraw, repeated cues, preview expiry
-and latest-live restoration, hidden preview expiry, hide/show and power-save
-combinations, uint32 wrap, concurrent locked teardown and 200 create/delete cycles
-without LVGL heap loss. It also checks SetupUI is idempotent. UBSan is enabled.
+The harness supplies a controlled millisecond clock, host mutex and port scheduler,
+and theme/settings services. It executes the real animation callbacks and LVGL
+rendering, including all 884 frames and 21 mappings, status and raster polarity,
+repeated cues, preview expiry, hide/show, clock wrap and idempotent SetupUI. UBSan
+runs on both revisions.
 
-Expected: `PASS: actual standard OledDisplay production source...`. The test needs
-no connected device. Host port/font/service substitutes mean this is software
-adapter verification, not a test of ESP-IDF scheduling, SSD1306 electrical behavior,
-cloud provisioning, microphone/audio or physical buttons.
+For v2.6.0, the harness also compiles the pinned upstream base display's power-save
+and notification lifecycle methods. It verifies phase and live-cue restoration
+through sleep, waits for simulated in-flight render and notification callbacks,
+and checks screen deletion under lock and panel teardown after display detachment.
+The host port models asynchronous shutdown before starting each of 200 simulated
+lifecycles. The original 2.5.3 test still uses a stubbed base power-save method and
+port teardown. Its lifecycle checks cover the face timer and canvas only.
+
+Expected output includes `PASS: actual standard OledDisplay production source...`
+and the version-specific coverage. ESP-IDF scheduling, immediate on-device port
+restart, SSD1306 electrical behavior, cloud provisioning, audio and physical
+buttons require device tests.
 
 The installer checks use disposable clones of pinned upstream checkouts, which can
 be the same source checkouts used for builds. From the faces source root, run:

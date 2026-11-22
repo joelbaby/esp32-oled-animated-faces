@@ -48,7 +48,11 @@ static void Expected(const char* expression, unsigned frame) {
             }
 }
 static OledDisplay* Create() {
+#ifdef FACES_V26_ADAPTER
+    auto* display = new OledDisplay(&fake_port::io_handle, &fake_port::panel_handle, 128, 64, false, false);
+#else
     auto* display = new OledDisplay(nullptr, nullptr, 128, 64, false, false);
+#endif
     display->SetupUI();
     display->TestSetStatus("OK");
     FaceNow(display);
@@ -57,6 +61,13 @@ static OledDisplay* Create() {
     assert(lv_obj_get_width(canvas) == 128 && lv_obj_get_height(canvas) == 48);
     assert(Timer(display));
     return display;
+}
+static void Destroy(OledDisplay* display) {
+    delete display;
+#ifdef FACES_V26_ADAPTER
+    assert(!fake_timer::notification);
+    fake_port::CompleteShutdown();
+#endif
 }
 static std::vector<uint8_t> Face() {
     return {fake_port::panel.begin() + 16 * 128, fake_port::panel.end()};
@@ -125,6 +136,21 @@ int main() {
     display->SetAnimatedFacesVisible(false); Pump(4000);
     display->SetAnimatedFacesVisible(true); FaceNow(display); Expected("sad", 0);
 
+#ifdef FACES_V26_ADAPTER
+    // Expired previews restore the latest real cue, including one received during sleep.
+    assert(display->PreviewAnimatedExpression("angry")); FaceNow(display);
+    display->SetPowerSaveMode(true);
+    assert(!fake_port::panel_on);
+    assert(display->SetEmotion("crying"));
+    Pump(4000);
+    display->SetPowerSaveMode(false); FaceNow(display); Expected("crying", 0);
+    assert(fake_port::panel_on);
+    display->ShowNotification("notification during teardown");
+    lv_obj_add_event_cb(lv_screen_active(), [](lv_event_t*) {
+        assert(fake_port::depth > 0);
+    }, LV_EVENT_DELETE, nullptr);
+#endif
+
     // Timer deletion/canvas destruction must wait for an in-flight port task.
     std::mutex gate; std::condition_variable condition;
     bool held = false, release = false;
@@ -138,10 +164,24 @@ int main() {
         lvgl_port_unlock();
     });
     { std::unique_lock<std::mutex> guard(gate); condition.wait(guard, [&]() { return held; }); }
-    auto cleanup = std::async(std::launch::async, [display]() { delete display; });
+#ifdef FACES_V26_ADAPTER
+    auto notification = fake_timer::notification;
+    std::promise<void> run_notification;
+    std::thread notification_task(fake_timer::RunNotification, notification,
+                                  run_notification.get_future().share());
+    fake_timer::WaitForCallback(notification);
+#endif
+    auto cleanup = std::async(std::launch::async, [display]() { Destroy(display); });
     assert(cleanup.wait_for(std::chrono::milliseconds(20)) == std::future_status::timeout);
     { std::lock_guard<std::mutex> guard(gate); release = true; }
-    condition.notify_all(); port_task.join(); cleanup.get();
+    condition.notify_all(); port_task.join();
+#ifdef FACES_V26_ADAPTER
+    assert(cleanup.wait_for(std::chrono::milliseconds(20)) == std::future_status::timeout);
+    run_notification.set_value();
+    notification_task.join();
+#endif
+    assert(cleanup.wait_for(std::chrono::seconds(2)) == std::future_status::ready);
+    cleanup.get();
     assert(fake_port::indefinite_locks == 1 && fake_port::deinits == 1);
     assert(!Timer(display));
 
@@ -151,7 +191,7 @@ int main() {
     assert(display->PreviewAnimatedExpression("angry")); FaceNow(display);
     Pump(2999); Expected("angry", 37);
     Pump(1); FaceNow(display); Expected("happy", 0);
-    delete display;
+    Destroy(display);
 
     lv_mem_monitor_t before{}, after{}; lv_mem_monitor(&before);
     const unsigned locks = fake_port::indefinite_locks;
@@ -162,7 +202,7 @@ int main() {
         assert(Timer(display) == timer_before);
         display->PreviewAnimatedExpression("happy"); Pump(80);
         display->SetAnimatedFacesVisible(false); display->SetPowerSaveMode(true);
-        delete display;
+        Destroy(display);
         assert(!Timer(display));
     }
     lv_mem_monitor(&after);
@@ -170,5 +210,11 @@ int main() {
     assert(fake_port::indefinite_locks == locks + 200);
     std::cout << "PASS: actual standard OledDisplay production source: 884 LVGL frames / 21 mappings, "
                  "fallback+alias, polarity+status, timer duplicate no-redraw, live+preview restore, "
-                 "visibility/power-save combinations, clock wrap, locked teardown and 200 lifecycles\n";
+                 "visibility, clock wrap, and 200 simulated lifecycles\n";
+#ifdef FACES_V26_ADAPTER
+    std::cout << "PASS: pinned v2.6 base sleep dispatch, live-cue restoration, notification drain, "
+                 "locked screen deletion, and display detachment before asynchronous port shutdown\n";
+#else
+    std::cout << "PASS: legacy face timer pause/resume and cleanup with stubbed base and port behavior\n";
+#endif
 }

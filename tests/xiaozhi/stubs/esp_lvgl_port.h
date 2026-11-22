@@ -1,4 +1,5 @@
 #pragma once
+#include "esp_err.h"
 #include <lvgl.h>
 #include <cstdint>
 #include <cassert>
@@ -21,7 +22,26 @@ inline lv_display_t* display = nullptr;
 inline std::vector<uint16_t> buffer;
 inline std::vector<uint8_t> panel;
 inline unsigned flushes = 0, indefinite_locks = 0, deinits = 0;
+#ifdef FACES_V26_ADAPTER
+inline int panel_handle, io_handle;
+inline bool panel_deleted = false, io_deleted = false, panel_on = true;
+inline bool shutdown_pending = false;
+
+inline void CompleteShutdown() {
+    assert(shutdown_pending && panel_deleted && io_deleted);
+    assert(!display && !lv_display_get_default());
+    const unsigned before = flushes;
+    // The pinned port can finish one iteration after deinit requests shutdown.
+    std::lock_guard lock(mutex);
+    lv_timer_handler();
+    assert(flushes == before);
+    shutdown_pending = false;
+}
+#endif
 inline void Flush(lv_display_t* disp, const lv_area_t* area, uint8_t* pixels) {
+#ifdef FACES_V26_ADAPTER
+    assert(!panel_deleted && !io_deleted);
+#endif
     ++flushes;
     auto* color = reinterpret_cast<lv_color16_t*>(pixels);
     for (int y = area->y1; y <= area->y2; ++y)
@@ -30,7 +50,14 @@ inline void Flush(lv_display_t* disp, const lv_area_t* area, uint8_t* pixels) {
     lv_display_flush_ready(disp);
 }
 }
-inline void lvgl_port_init(const lvgl_port_cfg_t*) {}
+inline esp_err_t lvgl_port_init(const lvgl_port_cfg_t*) {
+#ifdef FACES_V26_ADAPTER
+    assert(!fake_port::shutdown_pending);
+    fake_port::panel_deleted = fake_port::io_deleted = false;
+    fake_port::panel_on = true;
+#endif
+    return ESP_OK;
+}
 inline bool lvgl_port_lock(uint32_t timeout) {
     fake_port::mutex.lock(); ++fake_port::depth;
     if (!timeout) ++fake_port::indefinite_locks;
@@ -47,7 +74,21 @@ inline lv_display_t* lvgl_port_add_disp(const lvgl_port_display_cfg_t* cfg) {
     lv_display_set_flush_cb(fake_port::display, fake_port::Flush);
     return fake_port::display;
 }
-inline void lvgl_port_deinit() {
+inline esp_err_t lvgl_port_remove_disp(lv_display_t* display) {
+    assert(fake_port::depth && fake_port::display == display);
+    std::lock_guard lock(fake_port::mutex);
+    lv_display_delete(display);
+    fake_port::display = nullptr;
+    return ESP_OK;
+}
+inline esp_err_t lvgl_port_deinit() {
     assert(fake_port::depth == 0); // Must unlock before stopping the port task.
-    lv_display_delete(fake_port::display); fake_port::display = nullptr; ++fake_port::deinits;
+#ifdef FACES_V26_ADAPTER
+    fake_port::shutdown_pending = true;
+#else
+    lv_display_delete(fake_port::display);
+    fake_port::display = nullptr;
+#endif
+    ++fake_port::deinits;
+    return ESP_OK;
 }

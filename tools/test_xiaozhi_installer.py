@@ -139,6 +139,20 @@ class InstallerTest(unittest.TestCase):
             file.write("\n// local edit\n")
         self.assert_refuses(checkout, "Refusing to overwrite modified/existing file", "--target", "esp32s3")
 
+    def test_v260_rejects_a_modified_root_build_file(self):
+        checkout = self.checkout(V260)
+        with (checkout / "CMakeLists.txt").open("a") as file:
+            file.write("\n# local edit\n")
+        self.assert_refuses(checkout, "Conflicting build inputs", "--target", "esp32s3")
+
+    def test_v260_rejects_a_deleted_base_display_header(self):
+        checkout = self.checkout(V260)
+        header = "main/display/lvgl_display/lvgl_display.h"
+        (checkout / header).unlink()
+        self.assert_refuses(checkout, "Conflicting build inputs", "--target", "esp32s3")
+        git(checkout, "add", "--update", "--", header)
+        self.assert_refuses(checkout, "Conflicting build inputs", "--target", "esp32s3")
+
     def test_v260_rejects_an_existing_component(self):
         checkout = self.checkout(V260)
         component = checkout / "components/animated_faces"

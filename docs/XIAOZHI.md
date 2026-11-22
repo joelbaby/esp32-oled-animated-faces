@@ -34,11 +34,10 @@ from the faces source root with the pinned ESP-IDF environment active.
 
 ## 2. Install and build one profile
 
-Use a fresh upstream checkout for each profile. The installer selects the
-patch by commit, checks the source files it changes and the selected board's
-build inputs, and installs the reusable module and the target-specific dependency
-lock. Conflicting edits, installed components and conflicting locks cause an
-error before installation. Keep your working firmware in a separate directory.
+Use a fresh upstream checkout for each profile. The installer selects the patch
+by commit and checks tracked source, staged changes, files the patch will write,
+and the target-specific dependency lock before installing. Keep your working
+firmware and local edits in a separate directory.
 
 ### XiaoZhi v2.6.0 on ESP32-S3
 
@@ -132,7 +131,9 @@ audio task. Duplicate frame IDs skip decode and invalidate.
 This patch overlays the lower subtitle/emotion content with a full-width face.
 The top status/notification UI and low-battery popup remain. Application code can
 call `SetAnimatedFacesVisible(false)` on OledDisplay to restore normal lower text,
-and `true` to resume faces. Hiding or power-save pauses the animation phase.
+and `true` to resume faces. On v2.6.0, hiding the animation or entering power-save
+pauses the current phase. When a preview expires during sleep, waking restores
+the latest live emotion.
 
 The C3 example adds one MCP tool, `self.display.preview_expression`, with a string
 `expression`. Ask the assistant to invoke it with `happy` (or another name below),
@@ -141,6 +142,14 @@ restores the most recent live cloud emotion. If a cloud service does not expose
 that tool, test through application code calling `PreviewAnimatedExpression()`.
 The stock S3 board exposes the display API for application code. Physical and
 cloud acceptance of the C3 tool is pending.
+
+The 2.5.3 example retains its original adapter. The base display's sleep and wake
+cues can replace its live emotion. The legacy teardown locks the face timer and
+canvas cleanup, then deletes the panel while the display is still registered with
+the port.
+The v2.6.0 adapter drains notifications and detaches rendering before releasing
+the panel and I/O. The [validation guide](VALIDATION.md) describes the legacy host
+test limits.
 
 Supported names: `neutral`, `happy`, `laughing`, `funny`, `sad`, `angry`, `crying`,
 `loving`, `embarrassed`, `surprised`, `shocked`, `thinking`, `winking`, `cool`,

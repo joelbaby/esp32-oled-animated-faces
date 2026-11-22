@@ -83,9 +83,9 @@ def check_destination(checkout, records, source_lock, target):
     lock = checked_path(checkout, LOCKFILE)
     if lock.exists() and (not lock.is_file() or sha256(lock) != sha256(source_lock)):
         raise InstallError("Different dependency lock exists; use a fresh checkout")
-    staged = git(checkout, "diff", "--cached", "--name-only", "HEAD", "--", *records)
-    if staged:
-        raise InstallError(f"Refusing to overwrite staged paths: {staged}")
+    edited = git(checkout, "status", "--porcelain=v1", "--untracked-files=no")
+    if edited:
+        raise InstallError(f"Conflicting build inputs:\n{edited}")
     protected = [
         "main/boards/oled-faces-c3", "main/idf_component.yml", "scripts/build.py",
         "sdkconfig.defaults", f"sdkconfig.defaults.{target}",
@@ -94,9 +94,9 @@ def check_destination(checkout, records, source_lock, target):
         protected.extend(("main/boards/bread-compact-wifi", "partitions/v2/16m.csv"))
     else:
         protected.append("partitions/v2/4m.csv")
-    edited = git(checkout, "status", "--porcelain=v1", "--untracked-files=all", "--", *protected)
-    if edited:
-        raise InstallError(f"Conflicting build inputs:\n{edited}")
+    untracked = git(checkout, "ls-files", "--others", "--exclude-standard", "--", *protected)
+    if untracked:
+        raise InstallError(f"Conflicting build inputs:\n{untracked}")
 
 
 def stage_install(checkout, stage, integration, records, source_lock):

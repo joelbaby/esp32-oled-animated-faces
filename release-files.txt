@@ -55,6 +55,8 @@ tests/xiaozhi/stubs/esp_lcd_panel_io.h
 tests/xiaozhi/stubs/esp_lcd_panel_ops.h
 tests/xiaozhi/stubs/esp_log.h
 tests/xiaozhi/stubs/esp_lvgl_port.h
+tests/xiaozhi/stubs/esp_timer.h
+tests/xiaozhi/stubs/freertos/FreeRTOS.h
 tests/xiaozhi/stubs/lvgl_display.h
 tests/xiaozhi/stubs/lvgl_font.h
 tests/xiaozhi/stubs/lvgl_theme.h

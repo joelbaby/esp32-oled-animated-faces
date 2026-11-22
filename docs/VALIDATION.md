@@ -9,8 +9,8 @@ source revision and target.
 
 | XiaoZhi and board | Hi ESP model | Application / partition | Generated assets / partition |
 |---|---|---:|---:|
-| v2.6.0 ESP32-S3 `bread-compact-wifi-128x64` | `wn9_hiesp` | 2,702,768 / 4,128,768 bytes | 561,101 / 8,388,608 bytes |
-| v2.6.0 ESP32-C3 `oled-faces-c3-4mb` | `wn9s_hiesp` | 2,253,872 / 3,080,192 bytes | 395,902 / 1,048,576 bytes |
+| v2.6.0 ESP32-S3 `bread-compact-wifi-128x64` | `wn9_hiesp` | 2,703,456 / 4,128,768 bytes | 561,101 / 8,388,608 bytes |
+| v2.6.0 ESP32-C3 `oled-faces-c3-4mb` | `wn9s_hiesp` | 2,254,752 / 3,080,192 bytes | 395,902 / 1,048,576 bytes |
 | 2.5.3 ESP32-C3 `oled-faces-c3-4mb` | `wn9s_hiesp` | 2,184,240 / 3,080,192 bytes | 395,902 / 1,048,576 bytes |
 
 The images use English (`en-US`). The S3 build uses the upstream 16 MiB layout,
@@ -33,10 +33,19 @@ with their original versions and content hashes. The legacy adapter and board
 example match the previous source release byte for byte.
 
 The installer tests exercise the public command on clean and conflicting upstream
-checkouts. The adapter tests compile the patched production sources against real
-LVGL and cover layout, emotion cues, preview restoration, visibility, sleep and
-teardown. The player and decoration tests verified exact reproduction of the
-shipped assets. The [development guide](DEVELOPMENT.md) lists the test commands.
+checkouts, including working-tree and staged edits outside the patched files.
+The adapter tests compile the patched production sources against real LVGL and
+cover layout, emotion cues, preview restoration and visibility. The v2.6.0
+harness additionally compiles the pinned base display's sleep/wake and
+notification methods. It checks phase restoration, locked screen deletion,
+notification callback completion and detachment before panel teardown with an
+asynchronous port shutdown model.
+
+The 2.5.3 adapter retains the inherited sleep/wake cue replacement and display
+teardown behavior. The legacy host harness uses a no-op base sleep method and a
+synchronous port stub. It verifies face-timer cleanup and rendering behavior
+within that model. The player and decoration tests verified exact reproduction
+of the shipped assets. The [development guide](DEVELOPMENT.md) lists the commands.
 
 Physical acceptance of the faces builds is pending. The separate stock S3 device
 test covers its stock firmware and hardware profile.
@@ -47,7 +56,7 @@ User-approved decoration-only changes affect surprised, confused, delicious, ang
 All 884 eye-layer frames and all 680 full frames of the other 16 expressions remain
 identical. Two-pixel clearance, zero clipping, codec roundtrips, C++ player checks
 and exact regeneration pass. Current assets: 691 unique rasters, 183,400 payload
-bytes and 2,768 offset bytes. Runtime/player/adapter code is unchanged.
+bytes and 2,768 offset bytes. The decoration revision kept the player and decoder intact.
 Rc3 also verifies all 840 non-embarrassed frames against rc2; the four earlier
 approved changes remain exact. All 44 embarrassed masks pass clearance checks.
 
@@ -123,14 +132,15 @@ and constraints; the constraints hash, full installed package versions, submodul
 pins, cache provenance and network/build logs are retained in local audit evidence.
 The OS package installation command remains a prerequisite, not a fresh-OS claim.
 
-## Actual standard XiaoZhi adapter behavior
+## Earlier XiaoZhi 2.5.3 host adapter checks
 
 The public test runner verifies the pinned XiaoZhi commit, exact patched source
 hashes and every file checksum in the pinned LVGL 9.5.0 registry package. It
 compiles byte-identical copies of production `oled_display.cc` and `.h` against
 **real LVGL**, executing the actual adapter methods and timer callbacks. Host
-headers substitute only the ESP-IDF port/mutex interface, font/theme/settings and
-base-display services; this does not test the actual IDF scheduler or hardware.
+headers substitute the ESP-IDF port/mutex interface, font/theme/settings and
+base-display services, including the base sleep method. The legacy test uses
+synchronous display cleanup in its port stub.
 It is not a copied reimplementation of the adapter logic.
 
 Passed under UBSan:
