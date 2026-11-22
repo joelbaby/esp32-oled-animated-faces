@@ -46,8 +46,9 @@ These modifications are MIT, retaining original copyright **2025 小鹏** and th
 MIT notice. The top-level notice adds 2026 project contributors for modifications;
 no expression/artwork authorship is claimed by that added line.
 
-The XiaoZhi example patch and board adaptation derive from
-[78/xiaozhi-esp32](https://github.com/78/xiaozhi-esp32/tree/addb1ed59bd71e09a6a5e0c52ad2f1c474aa8ca1).
+The XiaoZhi example patches and board adaptation derive from
+[XiaoZhi 2.5.3](https://github.com/78/xiaozhi-esp32/tree/addb1ed59bd71e09a6a5e0c52ad2f1c474aa8ca1)
+and [v2.6.0](https://github.com/78/xiaozhi-esp32/tree/4de00aed740595a8713b01f8332b9b2cf30685bc).
 Its exact MIT notice is retained in `third_party/xiaozhi/LICENSE`. ESP-IDF and
 managed components are downloaded build dependencies, not bundled runtime source
 in this source export; their own licences/notices continue to apply to downstream

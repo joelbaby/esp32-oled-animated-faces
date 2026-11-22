@@ -61,13 +61,13 @@ See the [C++ interface and resource details](docs/API.md) for integration requir
 
 ## Compatibility and validation
 
-The player is independent of board pinouts and display drivers. The included
-examples target ESP32-C3 with a 128×64 SSD1306 OLED; other setups need an appropriate
-display adapter and verification.
+The player is independent of board pinouts and display drivers. The XiaoZhi
+examples use an SSD1306 128×64 OLED. They cover v2.6.0 on ESP32-S3
+(`bread-compact-wifi-128x64`) and v2.6.0 or 2.5.3 on ESP32-C3
+(`oled-faces-c3-4mb`). The standalone demo uses ESP32-C3.
 
-Rc3 asset/player checks pass. The unchanged adapter and build path were tested on
-the preceding candidate; an rc3 firmware rebuild and hardware acceptance remain
-pending. See [validation and version pins](docs/VALIDATION.md) for the exact scope.
+The XiaoZhi builds and host rendering checks pass with the rc3 faces. Physical
+acceptance of this integration is pending. See [validation and version pins](docs/VALIDATION.md).
 
 [Regenerate and test assets](docs/DEVELOPMENT.md) · [Troubleshooting and rollback](docs/RECOVERY.md)
 

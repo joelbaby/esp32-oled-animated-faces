@@ -1,6 +1,47 @@
 # Local software validation
 
-## Current source revision: 0.1.0-rc3
+## Current XiaoZhi build matrix
+
+The pinned integrations build the same 0.1.0-rc3 player and assets with ESP-IDF
+`9a97f6c54ec638111ce55cd36581b3c192f15207` (6.1 development snapshot). Each build
+uses an independent upstream checkout and the dependency lock for its exact
+source revision and target.
+
+| XiaoZhi and board | Hi ESP model | Application / partition | Generated assets / partition |
+|---|---|---:|---:|
+| v2.6.0 ESP32-S3 `bread-compact-wifi-128x64` | `wn9_hiesp` | 2,702,768 / 4,128,768 bytes | 561,101 / 8,388,608 bytes |
+| v2.6.0 ESP32-C3 `oled-faces-c3-4mb` | `wn9s_hiesp` | 2,253,872 / 3,080,192 bytes | 395,902 / 1,048,576 bytes |
+| 2.5.3 ESP32-C3 `oled-faces-c3-4mb` | `wn9s_hiesp` | 2,184,240 / 3,080,192 bytes | 395,902 / 1,048,576 bytes |
+
+The images use English (`en-US`). The S3 build uses the upstream 16 MiB layout,
+octal PSRAM configuration and board pins. The C3 example uses the 4 MiB factory
+partition with internal RAM and the C3 wiring in the [integration guide](XIAOZHI.md).
+Image checks verified chip, flash size, checksums, partition bounds and wake-word
+assets. The firmware linked the face renderer and compressed animations.
+
+ESP-IDF and compiler tools were reused at the pinned versions. The S3 lock uses
+the same registry package versions and hashes as the stock S3 build, with an
+updated manifest hash for the faces component. The v2.6.0 C3 lock was resolved
+separately. All supported builds use LVGL 9.5.0 and `esp_lvgl_port` 2.9.0. The
+shipped lock for each build remained byte-identical through the final build.
+
+The original 2.5.3 lock recorded a manifest hash from before the component was
+versioned as rc3. On the first rc3 rebuild, dependency resolution selected newer
+FreeType and mDNS packages. Updating the single `manifest_hash` field lets the
+current rc3 build use all 62 original direct and transitive dependency entries,
+with their original versions and content hashes. The legacy adapter and board
+example match the previous source release byte for byte.
+
+The installer tests exercise the public command on clean and conflicting upstream
+checkouts. The adapter tests compile the patched production sources against real
+LVGL and cover layout, emotion cues, preview restoration, visibility, sleep and
+teardown. The player and decoration tests verified exact reproduction of the
+shipped assets. The [development guide](DEVELOPMENT.md) lists the test commands.
+
+Physical acceptance of the faces builds is pending. The separate stock S3 device
+test covers its stock firmware and hardware profile.
+
+## Rc3 asset revision
 
 User-approved decoration-only changes affect surprised, confused, delicious, angry and embarrassed.
 All 884 eye-layer frames and all 680 full frames of the other 16 expressions remain
@@ -10,12 +51,11 @@ bytes and 2,768 offset bytes. Runtime/player/adapter code is unchanged.
 Rc3 also verifies all 840 non-embarrassed frames against rc2; the four earlier
 approved changes remain exact. All 44 embarrassed masks pass clearance checks.
 
-The cold firmware builds and adapter tests described below were performed on the
-previous source candidate. They establish the unchanged build/runtime path, but
-are not firmware-build or hardware evidence for these revised assets. Rebuild and
-verify the receiving firmware after integration. Frozen old binaries are not rc3.
-The disposable validation/toolchain directories were subsequently deleted; logs,
-provenance, original binaries and matching debug ELF were preserved.
+The cold firmware builds and adapter tests below were performed on the previous
+source candidate. The matrix above covers the current XiaoZhi builds with rc3
+assets. The historical binaries belong to the previous candidate. The earlier
+validation retained logs, provenance, binaries and matching debug ELF files after
+removing disposable build and toolchain directories.
 
 ## Previous candidate validation evidence
 
@@ -65,7 +105,7 @@ Executed the same setup and build commands documented in the beginner guides:
    `python3 scripts/build.py oled-faces-c3 --name oled-faces-c3-4mb --language en-US --wake-word hiesp`:
    passed. All 62 registry/SDK dependencies were obtained with the initially empty
    component cache; no managed-component source was copied from another build.
-   The shipped dependency lock remained byte-identical. App **2,180,208 bytes**,
+   The dependency lock from that candidate remained byte-identical. App **2,180,208 bytes**,
    fits its 3,080,192-byte partition. SDK/component sources have no custom patches.
 6. `python3 -m venv .venv`, `.venv/bin/python -m pip install -r tools/requirements.txt`
    and `.venv/bin/python tools/test.py`: freshly downloaded Pillow 10.2.0 and all
@@ -125,6 +165,7 @@ frames. README previews come from those actual assets, not a hardware demonstrat
 Separately, the existing custom firmware was reconstructed from a saved authoritative
 pre-extraction patch and consumed the module by changing only its face-engine
 include and CMake dependency. Its original player/decoder/assets remain byte-identical.
+The prior custom C3 firmware showed working Otto animations on that hardware.
 Custom full build passed (**2,190,928-byte app**). Actual custom-adapter LVGL checks
 passed all frames, polarity/status, duplicate no-refresh, pause/resume and 200
 lifecycles. Original firmware source was not changed by this extraction; concurrent

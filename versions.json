@@ -8,7 +8,15 @@
     "repository": "https://github.com/78/xiaozhi-esp32",
     "commit": "addb1ed59bd71e09a6a5e0c52ad2f1c474aa8ca1",
     "version": "2.5.3",
-    "dependencies_lock_sha256": "b3e76b01c7d6fbb0554489c736b17e8c3008fcd1236ab4d541246252e32cf9d9"
+    "dependencies_lock_sha256": "34742c293efdb6b8bcff4450a78377f74b1e35c848adf3f2a77f33c8a4f74c57"
+  },
+  "xiaozhi_v2_6": {
+    "commit": "4de00aed740595a8713b01f8332b9b2cf30685bc",
+    "version": "v2.6.0",
+    "dependencies_lock_sha256": {
+      "esp32s3": "f00c94ae20e0e7d982a930a1a9efd23511609c7cba7f62709307a56cfd0c053c",
+      "esp32c3": "0b9fdcb321e73bd138063c93e915879ebd34f94005d3b40fb03a820758906ed6"
+    }
   },
   "esp_idf": {
     "repository": "https://github.com/espressif/esp-idf",

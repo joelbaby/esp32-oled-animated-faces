@@ -1,4 +1,5 @@
 .gitignore
+AGENTS.md
 CMakeLists.txt
 LICENSE
 README.md
@@ -15,11 +16,15 @@ docs/RELEASE.md
 docs/STANDALONE.md
 docs/VALIDATION.md
 docs/XIAOZHI.md
+docs/agents/domain.md
+docs/agents/issue-tracker.md
+docs/agents/triage-labels.md
 docs/images/expressions.gif
 docs/images/expressions.png
 docs/images/happy.gif
 docs/images/status-bar-layout.gif
 docs/images/status-bar-layout.png
+docs/specs/xiaozhi-2.6-support.md
 examples/standalone/CMakeLists.txt
 examples/standalone/main/CMakeLists.txt
 examples/standalone/main/Kconfig.projbuild
@@ -28,6 +33,10 @@ examples/standalone/sdkconfig.defaults
 examples/xiaozhi/animated-faces.patch
 examples/xiaozhi/dependencies.lock
 examples/xiaozhi/patch-files.json
+examples/xiaozhi/v2.6.0/animated-faces.patch
+examples/xiaozhi/v2.6.0/dependencies.esp32c3.lock
+examples/xiaozhi/v2.6.0/dependencies.esp32s3.lock
+examples/xiaozhi/v2.6.0/patch-files.json
 idf_component.yml
 include/animated_faces.h
 include/otto_decoder.h
@@ -66,4 +75,5 @@ tools/setup_idf.sh
 tools/test.py
 tools/test_decorations.py
 tools/test_xiaozhi_adapter.py
+tools/test_xiaozhi_installer.py
 versions.json

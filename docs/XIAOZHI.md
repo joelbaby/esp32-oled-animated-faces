@@ -1,35 +1,82 @@
-# XiaoZhi source integration — recommended C3 example
+# XiaoZhi source integration for SSD1306 128×64
 
-This guide builds [standard XiaoZhi](https://github.com/78/xiaozhi-esp32) 2.5.3 at
-`addb1ed59bd71e09a6a5e0c52ad2f1c474aa8ca1` with the OLED faces patch. You do not
-need the separate custom firmware repository. **It is source integration: rebuild
-and flash firmware. It cannot upload expressions to an existing arbitrary binary.**
+The faces adapter builds into [standard XiaoZhi](https://github.com/78/xiaozhi-esp32)
+and uses the existing display task. Choose the pinned version and board profile
+that match your hardware. Each profile requires a firmware rebuild and a separate
+device installation.
 
-The recommended example is **only** ESP32-C3 / 4 MB / no PSRAM with this wiring:
+| XiaoZhi | Example board | Flash and PSRAM | Faces validation |
+|---|---|---|---|
+| v2.6.0 | ESP32-S3 bread-compact-wifi-128x64 | 16 MiB flash, 8 MiB octal PSRAM profile | Firmware build and host adapter |
+| v2.6.0 | ESP32-C3 oled-faces-c3-4mb | 4 MiB flash, no PSRAM required | Firmware build and host adapter |
+| 2.5.3 | ESP32-C3 oled-faces-c3-4mb | 4 MiB flash, no PSRAM required | Firmware build and host adapter |
 
-| Connection | GPIO |
-|---|---:|
-| SSD1306 SDA / SCL (128×64, address 0x3c) | 20 / 10 |
-| Shared I²S BCLK / WS | 2 / 1 |
-| MAX98357 amplifier DIN | 3 |
-| INMP441 microphone SD | 8 |
-| BOOT/action | 9 |
+Physical acceptance of faces is pending. The S3 profile uses the upstream board
+configuration for the **XH-S3E-AI V1.0** with its SSD1306 128×64 OLED. Stock
+firmware was tested on that hardware separately.
 
-The existing custom firmware with this wiring has user-observed working Otto.
-This new, otherwise standard integration is **build/render verified only**; its
-cloud/audio/button operation requires a separately authorized physical test.
-Pins are not universal. Power off before wiring and follow each device's power
-requirements. Use 3.3 V-compatible signals and common ground.
+| Connection | S3 stock profile | C3 example |
+|---|---|---|
+| SSD1306 SDA / SCL (128×64, address 0x3c) | GPIO41 / GPIO42 | GPIO20 / GPIO10 |
+| Microphone WS / SCK / SD | GPIO4 / GPIO5 / GPIO6 | GPIO1 / GPIO2 / GPIO8 |
+| Speaker WS / BCLK / DIN | GPIO16 / GPIO15 / GPIO7 | GPIO1 / GPIO2 / GPIO3 |
+| BOOT / action | GPIO0 | GPIO9 |
+
+The S3 retains upstream simplex I²S, display orientation and GPIO47 touch
+mapping. The C3 uses upstream NoAudioCodecDuplex at a shared 24 kHz clock.
+Match the wiring to the chosen profile, use 3.3 V-compatible signals and common
+ground, and power off before wiring.
 
 ## 1. Prepare the host
 
-Complete [host setup](HOST-SETUP.md). Keep the activated ESP-IDF terminal open in
-the faces source root. The example uses upstream NoAudioCodecDuplex at a shared
-24 kHz clock; no custom mic filters, queue sizes or Wi-Fi buffer tuning are added.
+Complete [host setup](HOST-SETUP.md) for the selected target. Run these commands
+from the faces source root with the pinned ESP-IDF environment active.
 
-## 2. Get the exact clean XiaoZhi source and install
+## 2. Install and build one profile
 
-**Terminal — from the faces source root:**
+Use a fresh upstream checkout for each profile. The installer selects the
+patch by commit, checks the source files it changes and the selected board's
+build inputs, and installs the reusable module and the target-specific dependency
+lock. Conflicting edits, installed components and conflicting locks cause an
+error before installation. Keep your working firmware in a separate directory.
+
+### XiaoZhi v2.6.0 on ESP32-S3
+
+```bash
+mkdir -p work/xiaozhi-2.6-s3
+git -C work/xiaozhi-2.6-s3 init
+git -C work/xiaozhi-2.6-s3 remote add origin https://github.com/78/xiaozhi-esp32.git
+git -C work/xiaozhi-2.6-s3 fetch --depth 1 origin 4de00aed740595a8713b01f8332b9b2cf30685bc
+git -C work/xiaozhi-2.6-s3 checkout --detach FETCH_HEAD
+python3 tools/apply_xiaozhi.py work/xiaozhi-2.6-s3 --target esp32s3
+
+cd work/xiaozhi-2.6-s3
+python3 scripts/build.py bread-compact-wifi --name bread-compact-wifi-128x64 --language en-US --wake-word hiesp
+```
+
+Expect `bread-compact-wifi-128x64` / `esp32s3`, English and `wn9_hiesp`.
+The build uses the stock `partitions/v2/16m.csv` layout and AFE WakeNet.
+
+### XiaoZhi v2.6.0 on ESP32-C3
+
+```bash
+mkdir -p work/xiaozhi-2.6-c3
+git -C work/xiaozhi-2.6-c3 init
+git -C work/xiaozhi-2.6-c3 remote add origin https://github.com/78/xiaozhi-esp32.git
+git -C work/xiaozhi-2.6-c3 fetch --depth 1 origin 4de00aed740595a8713b01f8332b9b2cf30685bc
+git -C work/xiaozhi-2.6-c3 checkout --detach FETCH_HEAD
+python3 tools/apply_xiaozhi.py work/xiaozhi-2.6-c3 --target esp32c3
+
+cd work/xiaozhi-2.6-c3
+python3 scripts/build.py oled-faces-c3 --name oled-faces-c3-4mb --language en-US --wake-word hiesp
+```
+
+Expect `oled-faces-c3-4mb` / `esp32c3`, English and `wn9s_hiesp`.
+The example uses `partitions/v2/4m.csv` and ESP WakeNet.
+
+### XiaoZhi 2.5.3 on ESP32-C3
+
+The original installer command defaults to ESP32-C3 at this pin.
 
 ```bash
 mkdir -p work/xiaozhi
@@ -38,36 +85,24 @@ git -C work/xiaozhi remote add origin https://github.com/78/xiaozhi-esp32.git
 git -C work/xiaozhi fetch --depth 1 origin addb1ed59bd71e09a6a5e0c52ad2f1c474aa8ca1
 git -C work/xiaozhi checkout --detach FETCH_HEAD
 python3 tools/apply_xiaozhi.py work/xiaozhi
-```
 
-Expected: `Installed pinned faces module/display patch`. The installer checks the
-commit and exact before hashes of files it touches, refuses existing installations
-or conflicting edits, copies the reusable module to `components/animated_faces`,
-and installs the version-pinned dependency lock. Start from a fresh directory if
-you need to repeat this installation; do not reset an existing modified checkout.
-
-## 3. Build the selected example
-
-**Terminal — from the faces source root:**
-
-```bash
 cd work/xiaozhi
 python3 scripts/build.py oled-faces-c3 --name oled-faces-c3-4mb --language en-US --wake-word hiesp
 ```
 
-The canonical upstream build command selects the unique **oled-faces-c3** board,
-its 4 MB partition layout, English and the built-in Hi ESP wake word. Internet
-access is needed to obtain/verify components and models. No flash occurs here.
-Expected: a successful build and `build/xiaozhi.bin` plus `build/merged-binary.bin`.
-Check the printed board/target matches `oled-faces-c3-4mb` / `esp32c3` before writing.
-A build is not proof that hardware/cloud/audio works. See [validation](VALIDATION.md).
+Expect the same C3 board identity, partition layout, language and Hi ESP model.
 
-## 4. Back up, then choose to install
+Both v2.6.0 installations require `--target`. Use the same target in your build
+and keep separate checkouts for C3 and S3. The upstream build needs Internet access
+to obtain or verify dependencies. It produces `build/xiaozhi.bin` and
+`build/merged-binary.bin` without flashing. See [validation](VALIDATION.md) for
+the image and configuration checks.
 
-**Device actions:** connect the matching board with a USB data cable. Do not
-substitute this new board identity for another board's firmware.
-Follow [backup/restore](RECOVERY.md) before any write. **Terminal — still in
-`work/xiaozhi`, only after backup and when intentionally installing:**
+## 3. Back up, then choose to install
+
+Connect the matching board with a USB data cable. Follow the [backup and recovery
+guide](RECOVERY.md) before writing firmware. Run the command from the root of the
+selected XiaoZhi checkout after verifying your private backup.
 
 ```bash
 idf.py -p PORT flash monitor
@@ -80,13 +115,13 @@ unusable; some stored data can be overwritten. This is not presented as a
 provisioning-preserving app-only update. Do not run `erase-flash`.
 
 **Device actions:** reset if needed, follow standard XiaoZhi Wi-Fi setup and cloud
-activation, then test BOOT/action, microphone, speaker and conversation. Standard
-upstream provisioning and OTA policy remain in this example. Future stock OTA
-updates may replace this source modification; rebuild/reapply when upgrading.
+activation, then test BOOT/action, microphone, speaker and conversation. A stock
+OTA update can replace the S3 faces firmware. Reapply the matching integration
+when rebuilding for a supported upgrade. The C3 profile has a factory app partition.
 No personal activation code, endpoint or Wi-Fi credential belongs in a public log.
 Exit serial monitor with Ctrl+].
 
-## 5. Verify the faces
+## 4. Verify the faces
 
 Look for the normal status bar in rows 0–15 and animated eyes in rows 16–63.
 Cloud emotion labels select the matching Otto expression; `smile` aliases `happy`,
@@ -103,8 +138,9 @@ The C3 example adds one MCP tool, `self.display.preview_expression`, with a stri
 `expression`. Ask the assistant to invoke it with `happy` (or another name below),
 or invoke it through your XiaoZhi tool client. It previews for three seconds then
 restores the most recent live cloud emotion. If a cloud service does not expose
-that tool, test through application code calling `PreviewAnimatedExpression()`;
-tool invocation itself is part of pending physical/cloud acceptance.
+that tool, test through application code calling `PreviewAnimatedExpression()`.
+The stock S3 board exposes the display API for application code. Physical and
+cloud acceptance of the C3 tool is pending.
 
 Supported names: `neutral`, `happy`, `laughing`, `funny`, `sad`, `angry`, `crying`,
 `loving`, `embarrassed`, `surprised`, `shocked`, `thinking`, `winking`, `cool`,
@@ -130,19 +166,15 @@ are listed above; unknown labels fall back to neutral. The service/model control
 which emotion tags actually arrive, so the instruction encourages expressive
 output rather than guaranteeing tag placement or frequency.
 
-## Existing upstream board (separate adaptation)
+## Other upstream board variants
 
-Use a **new clean checkout** and the same installer, then keep your existing board
-and variant in upstream `scripts/build.py`; do not choose the C3 example above.
-The display patch activates faces only in OledDisplay's 128×64 layout and keeps
-existing board pins, audio and network code. It does not convert TFT/128×32/SH1106
-boards into supported hardware. Other variants are not built/verified here.
-The supplied dependency lock targets C3; other targets need their own resolved
-and reviewed lock. The preview API is available, but the example-only MCP tool
-must be added by that board's maintainer if wanted.
+To adapt another board, keep its source configuration and verify its display
+controller, wiring, SDK settings and target-specific dependency lock separately.
+The adapter draws faces only in OledDisplay's 128×64 layout. Other boards and
+controllers are outside the tested profiles above.
 
 ## Uninstall
 
-Use a fresh source checkout of your previous pinned firmware and rebuild it, or
-restore the private full-flash backup as described in [recovery](RECOVERY.md).
-Do not remove files from your only working source checkout to roll back.
+Rebuild a fresh checkout of your previous pinned firmware, or restore a private
+full-flash backup using the [recovery guide](RECOVERY.md). Keep your original
+working source and backup intact.

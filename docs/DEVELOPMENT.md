@@ -48,13 +48,14 @@ candidate, audit the manifest and archive checksums before publication.
 
 After completing the pinned XiaoZhi source installation/build, return to the faces
 source root (the directory containing `tools/`). With the pinned IDF environment
-active so its CMake is on PATH, run:
+active so its CMake is on PATH, run this command with the checkout for your profile.
 
 ```bash
 python3 tools/test_xiaozhi_adapter.py work/xiaozhi
 ```
 
-This checks the pinned XiaoZhi commit, both patched production files and every file
+This accepts both XiaoZhi revisions listed in the [integration guide](XIAOZHI.md).
+The runner checks the upstream commit, both patched production files and every file
 of the pinned LVGL registry package. It copies `oled_display.cc` and `.h`
 byte-for-byte into the ignored test build directory, then compiles **that actual
 adapter implementation** against real LVGL 9.5.0. The copy allows small host headers
@@ -73,6 +74,17 @@ Expected: `PASS: actual standard OledDisplay production source...`. The test nee
 no connected device. Host port/font/service substitutes mean this is software
 adapter verification, not a test of ESP-IDF scheduling, SSD1306 electrical behavior,
 cloud provisioning, microphone/audio or physical buttons.
+
+The installer checks use disposable clones of pinned upstream checkouts, which can
+be the same source checkouts used for builds. From the faces source root, run:
+
+```bash
+python3 tools/test_xiaozhi_installer.py --xiaozhi-2-5 work/xiaozhi --xiaozhi-2-6 work/xiaozhi-2.6-s3
+```
+
+This exercises both source pins, C3 and S3 lock selection, refusal of mismatched
+revisions or edits, refusal of an existing component or lock, and rollback on
+a destination write failure. Run as a regular user to exercise write permissions.
 
 Decoration-regression checks (pinned Pillow environment):
 

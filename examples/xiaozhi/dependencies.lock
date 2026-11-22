@@ -891,6 +891,6 @@ direct_dependencies:
 - waveshare/custom_io_expander_ch32v003
 - waveshare/esp_lcd_sh8601
 - waveshare/esp_lcd_touch_cst9217
-manifest_hash: 76285f15eeafa91fe468c783dc308fa07d2fe84545e04179de8aea865132d160
+manifest_hash: 980109f07641e4e06ad9ab1b8212a0b08a8c8a3a0be22cc91e38e0e4dddf80e2
 target: esp32c3
 version: 3.0.0

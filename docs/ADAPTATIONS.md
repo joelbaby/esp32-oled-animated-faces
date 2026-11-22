@@ -14,8 +14,8 @@ squashing the original square and not independently imitated artwork.
 Supersampled offline drawing, threshold 96, no runtime grayscale/dither. Very
 small details become single pixels at this height. All 884 source frames retain
 their original 80 ms duration. This source release has 691 unique rasters and a 183,400-byte payload.
-The approved decoration revision below has passed host checks; a new firmware
-build and physical acceptance remain pending.
+The approved decoration revision below passes host checks and is included in the
+current [XiaoZhi build matrix](VALIDATION.md). Physical acceptance is pending.
 
 Each frame independently decodes to 768 bytes. Runtime decoder validates lengths
 before updating the supplied canvas; no runtime GIF/Python/rasterizer/task or
@@ -82,5 +82,5 @@ clearance from the full moving-eye envelopes, no clipping and codec roundtrips.
 Current generated metadata: 691 unique rasters, 183,400 payload bytes (+2,867 vs
 rc2), 2,768 offset bytes, 1,768 frame-index bytes; worst compressed frame 501 bytes.
 All 884 source frames keep their names/counts and 80 ms timing; decoded frames
-remain 768 bytes. These are asset figures, not measured firmware size. This approved source revision has host checks and visual previews; it has not
-been rebuilt or flashed as firmware.
+remain 768 bytes. These figures describe the assets. Firmware sizes and host
+verification are recorded in [validation](VALIDATION.md).

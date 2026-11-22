@@ -2,14 +2,10 @@
 
 Use Linux Mint 22.3 x86_64 / Ubuntu 24.04 with Python 3.12.3. Other hosts need their
 ESP-IDF host prerequisites and are not covered by the tested commands here.
-Get the pinned source release, then work from its root:
-
-```bash
-git clone --branch v0.1.0-rc3 --depth 1 https://github.com/joelbaby/esp32-oled-animated-faces.git
-cd esp32-oled-animated-faces
-```
-
-Alternatively unpack the source archive from the matching GitHub prerelease.
+Open a terminal at the root of the faces source checkout or unpacked source
+archive that contains this guide. The original `v0.1.0-rc3` tag covers the
+standalone C3 and XiaoZhi 2.5.3 examples. Use a source revision with the
+[v2.6.0 integration](XIAOZHI.md) for the newer XiaoZhi profiles.
 
 **Terminal — install host packages** (sudo may ask for your computer password):
 
@@ -18,7 +14,11 @@ sudo apt-get update
 sudo apt-get install -y git wget flex bison gperf python3 python3-pip python3-venv cmake ninja-build ccache libffi-dev libssl-dev dfu-util libusb-1.0-0 build-essential
 ```
 
-**Terminal — install the exact C3 SDK/toolchain in this source directory**:
+**Terminal — install the exact SDK and toolchain in this source directory**
+
+Run `bash tools/setup_idf.sh esp32s3` for the S3 profile, or
+`bash tools/setup_idf.sh esp32c3,esp32s3` to install both toolchains. For C3 only,
+use the default command shown here. Then activate the SDK.
 
 ```bash
 bash tools/setup_idf.sh
@@ -59,6 +59,6 @@ python3 "$FACES_IDF_PATH/tools/idf_tools.py" install --targets esp32c3
 source "$FACES_IDF_PATH/export.sh"
 ```
 
-The install command registers this SDK path with the tool cache; without it,
-export.sh may try to find unrelated chip toolchains. This is an alternative to the
-recommended `.tools/` install, not an extra step for beginners.
+Use `--targets esp32s3` or `--targets esp32c3,esp32s3` when you need S3 tools.
+The install command registers the selected targets for this SDK path so export.sh
+can find the right tools. Use this procedure if you already have the pinned SDK.
