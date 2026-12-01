@@ -1,4 +1,64 @@
-# Experimental 0.1.0-rc3 source prerelease
+# Animated Faces source releases
+
+| Source release | Immutable Git commit | Scope |
+| --- | --- | --- |
+| `v0.1.0-rc3.builder.1` | `b32f91021d41bece84ef8179a9a2c558c6837623` | Reviewed XiaoZhi 2.6.0 display integration, including S3 |
+| `v0.1.0-rc3` | `110b81c869b00bf4de0779147852b6755a57087b` | Original standalone and XiaoZhi 2.5.3 prerelease |
+
+The integration release tags the exact source the firmware builder already
+consumes. The component version in `idf_component.yml` and the asset version
+in `VERSION` are both still `0.1.0-rc3` at that commit. Use
+[the XiaoZhi guide](XIAOZHI.md) for direct integration, or the public
+[firmware builder](https://github.com/joelbaby/esp32-firmware-builder)
+for the locked `native-s3-faces` profile. These are software releases.
+Device acceptance of this integration is pending.
+
+## Check and export the tagged source
+
+From the repository root, compare the annotated tag's peeled commit against
+the release record before making an archive. Export from the Git object to
+exclude local files, then compare the independently regenerated allowlist
+manifest with the release manifest.
+
+```sh
+set -eu
+tag=v0.1.0-rc3.builder.1
+revision=b32f91021d41bece84ef8179a9a2c558c6837623
+test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$revision"
+work=$(mktemp -d)
+mkdir "$work/tree"
+git archive "$revision" | tar -x -C "$work/tree"
+python3 "$work/tree/tools/export_source.py" "$work/source"
+cmp "$work/tree/SOURCE-MANIFEST.json" "$work/source/SOURCE-MANIFEST.json"
+git ls-tree -r --name-only "$revision" > "$work/tree-files"
+sed 's/^/\.\//' "$work/tree-files" | LC_ALL=C sort > "$work/expected"
+(cd "$work/source" && find . -type f | LC_ALL=C sort) > "$work/actual"
+cmp "$work/expected" "$work/actual"
+```
+
+The integration tree contains 81 allowlisted files and their checksum manifest,
+including player and decoder source, procedural animation generation inputs,
+derived assets and previews, standalone example source, checked XiaoZhi patches,
+dependency locks, host tests, and the three MIT notice files. See
+[provenance](PROVENANCE.md) for original Otto and XiaoZhi attribution and the
+basis for shipping the generated assets. Keep the notices with any source
+export. Review SDK and managed-component obligations separately for firmware
+distribution. The source archive contains no firmware image.
+
+Run `python3 tools/test.py` and `python3 tools/test_decorations.py` using the
+pinned Python dependencies in [host setup](HOST-SETUP.md). For XiaoZhi changes,
+run the guarded installer and actual display adapter checks in
+[development](DEVELOPMENT.md), then the affected locked firmware profiles.
+For a firmware release, require the full advertised builder matrix and record
+the firmware and SDK revisions and checksums with the outputs.
+
+For a future source version, review the prospective Git inventory and
+provenance, update and verify the release manifest, then use a new annotated
+tag and record its peeled commit. Publish the owner revision before updating
+the builder catalog and regenerating the affected profile locks in a separate
+review. Existing lock files retain the full commit they selected.
+
+## Original experimental 0.1.0-rc3 prerelease
 
 Repository: [joelbaby/esp32-oled-animated-faces](https://github.com/joelbaby/esp32-oled-animated-faces).
 Tag: `v0.1.0-rc3`. This is an experimental source-only prerelease; no firmware binaries are distributed.
@@ -31,7 +91,7 @@ tests/                   public-player verification
 docs/                    beginner guides, provenance and validation
 ```
 
-## Maintainer checklist for subsequent releases
+## Checklist used for the initial source export
 
 1. Read validation/provenance and confirm remaining hardware limitations are acceptable
    for an explicitly experimental source release; run the physical test before

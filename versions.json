@@ -1,5 +1,10 @@
 {
   "candidate_version": "0.1.0-rc3",
+  "integration_source_release": {
+    "version": "0.1.0-rc3.builder.1",
+    "tag": "v0.1.0-rc3.builder.1",
+    "commit": "b32f91021d41bece84ef8179a9a2c558c6837623"
+  },
   "otto": {
     "repository": "https://github.com/txp666/otto-emoji-gif-component",
     "commit": "4a666924e8e4e2bb55fb9d3167211bb936224abf"
