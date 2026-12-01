@@ -70,6 +70,7 @@ The XiaoZhi builds and host rendering checks pass with the rc3 faces. Physical
 acceptance of this integration is pending. See [validation and version pins](docs/VALIDATION.md).
 
 [Regenerate and test assets](docs/DEVELOPMENT.md) · [Troubleshooting and rollback](docs/RECOVERY.md)
+· [Source releases](docs/RELEASE.md)
 
 MIT; original notices are retained in [third_party](third_party/). This is a
 community derivative, not an official Otto, XiaoZhi or board-vendor release.
