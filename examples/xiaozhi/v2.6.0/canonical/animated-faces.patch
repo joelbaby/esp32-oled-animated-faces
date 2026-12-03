@@ -1,0 +1,293 @@
+--- a/main/CMakeLists.txt
++++ b/main/CMakeLists.txt
+@@ -1205,6 +1205,7 @@
+                     INCLUDE_DIRS ${INCLUDE_DIRS}
+                     WHOLE_ARCHIVE
+                     PRIV_REQUIRES
++                        animated_faces
+                         esp_pm
+                         esp_psram
+                         esp_netif
+--- a/main/display/oled_display.cc
++++ b/main/display/oled_display.cc
+@@ -3,13 +3,16 @@
+ #include "lvgl_font.h"
+ #include "lvgl_theme.h"
+ #include "settings.h"
++#include "mcp_server.h"
+ 
+ #include <algorithm>
++#include <cstring>
+ #include <string>
+ 
+ #include <esp_err.h>
+ #include <esp_log.h>
+ #include <esp_lvgl_port.h>
++#include <freertos/FreeRTOS.h>
+ #include <material_symbols.h>
+ #include <noto_emoji.h>
+ 
+@@ -97,6 +100,13 @@
+         return;
+     }
+ 
++    if (display_ == nullptr) return;
++    McpServer::GetInstance().AddTool("self.display.preview_expression",
++        "Preview one animated face for 3 seconds, then restore live emotion.",
++        PropertyList({Property("expression", kPropertyTypeString)}),
++        [this](const PropertyList& properties) -> ReturnValue {
++            return PreviewAnimatedExpression(properties["expression"].value<std::string>().c_str());
++        });
+     Display::SetupUI();  // Mark SetupUI as called
+     if (height_ == 64) {
+         SetupUI_128x64();
+@@ -106,35 +116,27 @@
+ }
+ 
+ OledDisplay::~OledDisplay() {
+-    if (content_ != nullptr) {
+-        lv_obj_del(content_);
+-    }
+-
+-    bool is_128x64_layout = (top_bar_ != nullptr);
+-    if (status_bar_ != nullptr && is_128x64_layout) {
+-        status_label_ = nullptr;
+-        notification_label_ = nullptr;
+-        lv_obj_del(status_bar_);
+-    }
+-    if (top_bar_ != nullptr) {
+-        network_label_ = nullptr;
+-        mute_label_ = nullptr;
+-        battery_label_ = nullptr;
+-        lv_obj_del(top_bar_);
+-    }
+-    if (side_bar_ != nullptr) {
+-        if (!is_128x64_layout) {
+-            status_label_ = nullptr;
+-            notification_label_ = nullptr;
+-            network_label_ = nullptr;
+-            mute_label_ = nullptr;
+-            battery_label_ = nullptr;
+-        }
+-        lv_obj_del(side_bar_);
+-    }
+-    if (container_ != nullptr) {
+-        lv_obj_del(container_);
+-    }
++    // A pending notification callback also takes the LVGL lock.
++    if (notification_timer_) {
++        ESP_ERROR_CHECK(esp_timer_stop_blocking(notification_timer_, portMAX_DELAY));
++        ESP_ERROR_CHECK(esp_timer_delete(notification_timer_));
++        notification_timer_ = nullptr;
++    }
++
++    // Wait for the renderer and synchronous I2C flush, then detach the display.
++    // Removing it destroys the screen tree and releases the port's draw buffers.
++    ESP_ERROR_CHECK(Lock(0) ? ESP_OK : ESP_ERR_TIMEOUT);
++    if (faces_timer_) {
++        lv_timer_delete(faces_timer_);
++    }
++    if (display_) {
++        ESP_ERROR_CHECK(lvgl_port_remove_disp(display_));
++        display_ = nullptr;
++    }
++    // The base destructor must not delete children of the removed display.
++    network_label_ = status_label_ = notification_label_ = nullptr;
++    mute_label_ = battery_label_ = low_battery_popup_ = low_battery_label_ = nullptr;
++    Unlock();
+ 
+     if (panel_ != nullptr) {
+         esp_lcd_panel_del(panel_);
+@@ -142,7 +144,8 @@
+     if (panel_io_ != nullptr) {
+         esp_lcd_panel_io_del(panel_io_);
+     }
+-    lvgl_port_deinit();
++    // Port 2.9.0 requests task exit asynchronously. All display resources are detached.
++    ESP_ERROR_CHECK(lvgl_port_deinit());
+ }
+ 
+ bool OledDisplay::Lock(int timeout_ms) { return lvgl_port_lock(timeout_ms); }
+@@ -312,6 +315,21 @@
+     lv_obj_set_style_anim_duration(chat_message_label_, lv_anim_speed_clamped(60, 300, 60000),
+                                    LV_PART_MAIN);
+ 
++    // Overlay only the lower 48 rows; stock status/notifications remain above.
++    if (width_ == 128 && height_ == 64) {
++        faces_canvas_ = lv_canvas_create(screen);
++        lv_canvas_set_buffer(faces_canvas_, faces_buffer_, 128, 48, LV_COLOR_FORMAT_I1);
++        // Pinned esp_lvgl_port monochrome output: black maps to an illuminated pixel.
++        lv_canvas_set_palette(faces_canvas_, 0, lv_color32_make(255, 255, 255, 255));
++        lv_canvas_set_palette(faces_canvas_, 1, lv_color32_make(0, 0, 0, 255));
++        lv_obj_set_pos(faces_canvas_, 0, 16);
++        lv_obj_add_flag(content_, LV_OBJ_FLAG_HIDDEN);
++        faces_timer_ = lv_timer_create([](lv_timer_t* timer) {
++            static_cast<OledDisplay*>(lv_timer_get_user_data(timer))->UpdateAnimatedFaces();
++        }, animated_faces::FrameDurationMs, this);
++        UpdateAnimatedFaces();
++    }
++
+     low_battery_popup_ = lv_obj_create(screen);
+     lv_obj_set_scrollbar_mode(low_battery_popup_, LV_SCROLLBAR_MODE_OFF);
+     lv_obj_set_size(low_battery_popup_, LV_HOR_RES * 0.9, text_font->line_height * 2);
+@@ -414,6 +432,23 @@
+ }
+ 
+ bool OledDisplay::SetEmotion(const char* emotion) {
++    DisplayLockGuard lock(this);
++    if (!lock) return false;
++    if (faces_canvas_) {
++        faces_live_emotion_ = emotion ? emotion : "neutral";
++        if (!faces_preview_duration_)
++            faces_player_.Select(faces_live_emotion_.c_str(), lv_tick_get());
++        // Unknown labels still display neutral and report that fallback.
++        return emotion && (std::strcmp(emotion, "neutral") == 0 ||
++                           OttoPlayer::Find(emotion) != 0);
++    }
++    return SetStaticEmotion(emotion);
++}
++
++bool OledDisplay::SetStaticEmotion(const char* emotion) {
++    if (emotion_label_ == nullptr) {
++        return false;
++    }
+     auto lvgl_theme = static_cast<LvglTheme*>(current_theme_);
+     const char* utf8 = noto_emoji_get_utf8(emotion);
+     const lv_font_t* emotion_font = lvgl_theme->emoji_font()->font();
+@@ -421,10 +456,6 @@
+         utf8 = material_symbols_get_utf8(emotion);
+         emotion_font = lvgl_theme->large_icon_font()->font();
+     }
+-    DisplayLockGuard lock(this);
+-    if (emotion_label_ == nullptr) {
+-        return false;
+-    }
+     if (utf8 != nullptr) {
+         lv_obj_set_style_text_font(emotion_label_, emotion_font, 0);
+         lv_label_set_text(emotion_label_, utf8);
+@@ -448,11 +479,79 @@
+ }
+ 
+ void OledDisplay::SetPowerSaveMode(bool on) {
++    DisplayLockGuard lock(this);
++    if (!lock) return;
+     if (panel_) {
+         Settings settings("wifi", false);
+         if (settings.GetBool("power_save_display_off", false)) {
+             esp_lcd_panel_disp_on_off(panel_, !on);
+         }
+     }
+-    LvglDisplay::SetPowerSaveMode(on);
+-}
++    if (!faces_canvas_) {
++        LvglDisplay::SetPowerSaveMode(on);
++        return;
++    }
++
++    faces_power_save_ = on;
++    const bool playing = faces_visible_ && !on;
++    faces_player_.SetVisible(playing, lv_tick_get());
++    if (playing) lv_timer_resume(faces_timer_);
++    else lv_timer_pause(faces_timer_);
++
++    // Keep stock text/icon housekeeping without treating its icon as a live cue.
++    SetChatMessage("system", "");
++    SetStaticEmotion(on ? "sleepy" : "neutral");
++}
++
++void OledDisplay::UpdateAnimatedFaces() {
++    const uint32_t now = lv_tick_get();
++    if (faces_preview_duration_ && now - faces_preview_started_ >= faces_preview_duration_) {
++        faces_preview_duration_ = 0;
++        faces_player_.Select(faces_live_emotion_.c_str(), now);
++    }
++    if (faces_player_.Draw(now, faces_buffer_ + 8, animated_faces::FrameBytes))
++        lv_obj_invalidate(faces_canvas_);
++}
++
++bool OledDisplay::PreviewAnimatedExpression(const char* expression) {
++    DisplayLockGuard lock(this);
++    if (!lock || !faces_canvas_ || !expression) return false;
++    const unsigned id = OttoPlayer::Find(expression);
++    if (id == 0 && std::strcmp(expression, "neutral")) return false;
++    faces_preview_started_ = lv_tick_get();
++    faces_preview_duration_ = 3000;
++    faces_player_.Select(expression, faces_preview_started_, true);
++    return true;
++}
++
++void OledDisplay::SetAnimatedFacesVisible(bool visible) {
++    DisplayLockGuard lock(this);
++    if (!lock || !faces_canvas_) return;
++    faces_visible_ = visible;
++    faces_player_.SetVisible(visible && !faces_power_save_, lv_tick_get());
++    if (visible) {
++        lv_obj_remove_flag(faces_canvas_, LV_OBJ_FLAG_HIDDEN);
++        lv_obj_add_flag(content_, LV_OBJ_FLAG_HIDDEN);
++        if (!faces_power_save_) lv_timer_resume(faces_timer_);
++    } else {
++        lv_obj_add_flag(faces_canvas_, LV_OBJ_FLAG_HIDDEN);
++        lv_obj_remove_flag(content_, LV_OBJ_FLAG_HIDDEN);
++        lv_timer_pause(faces_timer_);
++    }
++}
++
++bool OledDisplay::RestoreDisplayVisibility() {
++    // Public display methods take the existing recursive LVGL lock.
++    DisplayLockGuard lock(this);
++    if (!lock || display_ == nullptr) return false;
++    const uint8_t contrast = 127;
++    if (esp_lcd_panel_disp_on_off(panel_, true) != ESP_OK ||
++        esp_lcd_panel_io_tx_param(panel_io_, 0x81, &contrast, 1) != ESP_OK) return false;
++    SetPowerSaveMode(false);
++    SetAnimatedFacesVisible(true);
++    return true;
++}
++
++extern "C" void board_display_recovery(OledDisplay* display) {
++    if (display != nullptr) display->RestoreDisplayVisibility();
++}
+--- a/main/display/oled_display.h
++++ b/main/display/oled_display.h
+@@ -2,6 +2,8 @@
+ #define OLED_DISPLAY_H
+ 
+ #include "lvgl_display.h"
++#include "animated_faces.h"
++#include <string>
+ 
+ #include <esp_lcd_panel_io.h>
+ #include <esp_lcd_panel_ops.h>
+@@ -21,6 +23,18 @@
+     lv_obj_t* emotion_label_ = nullptr;
+     lv_obj_t* chat_message_label_ = nullptr;
+ 
++    animated_faces::Player faces_player_;
++    lv_obj_t* faces_canvas_ = nullptr;
++    lv_timer_t* faces_timer_ = nullptr;
++    alignas(4) uint8_t faces_buffer_[8 + animated_faces::FrameBytes] = {};
++    std::string faces_live_emotion_ = "neutral";
++    uint32_t faces_preview_started_ = 0;
++    uint32_t faces_preview_duration_ = 0;
++    bool faces_visible_ = true;
++    bool faces_power_save_ = false;
++    void UpdateAnimatedFaces();
++    bool SetStaticEmotion(const char* emotion);
++
+     virtual bool Lock(int timeout_ms = 0) override;
+     virtual void Unlock() override;
+ 
+@@ -32,8 +46,13 @@
+                 int height, bool mirror_x, bool mirror_y);
+     ~OledDisplay();
+     bool IsInitialized() const { return display_ != nullptr; }
++    bool RestoreDisplayVisibility();
+ 
+     virtual void SetupUI() override;
++    // Call these from normal application code; they acquire the display lock.
++    // Preview lasts 3 seconds, then restores the most recent cloud emotion.
++    bool PreviewAnimatedExpression(const char* expression);
++    void SetAnimatedFacesVisible(bool visible);
+     virtual void SetChatMessage(const char* role, const char* content) override;
+     virtual void RemoveChatMessage(const char* role, const char* content) override;
+     virtual bool SetEmotion(const char* emotion) override;

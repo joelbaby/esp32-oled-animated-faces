@@ -7,6 +7,7 @@ p = argparse.ArgumentParser(description=__doc__)
 p.add_argument("checkout", type=Path, help="Pinned XiaoZhi with faces patch installed and managed components fetched")
 p.add_argument("--build", type=Path, help="Host build directory (default depends on XiaoZhi revision)")
 p.add_argument("--cmake", default="cmake")
+p.add_argument("--canonical-board", action="store_true")
 a = p.parse_args()
 checkout = a.checkout.resolve()
 head = subprocess.check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True).strip()
@@ -30,6 +31,9 @@ if (lvgl / ".component_hash").read_text().strip() != version["component_hash"] o
 for item in json.loads(checksums.read_text())["files"]:
     if hashlib.sha256((lvgl / item["path"]).read_bytes()).hexdigest() != item["hash"]:
         raise SystemExit("LVGL source checksum mismatch: " + item["path"])
+if a.canonical_board:
+    if not current: raise SystemExit("Canonical adapter requires 2.6.0")
+    integration /= "canonical"
 records = json.loads((integration / "patch-files.json").read_text())
 production = build / "production"
 production.mkdir(parents=True, exist_ok=True)
@@ -57,6 +61,6 @@ if current:
     (production / "lvgl_display_methods.cc").write_bytes(b"".join(definitions))
 subprocess.run([a.cmake, "-S", str(ROOT / "tests/xiaozhi"), "-B", str(build),
                 "-DXIAOZHI=" + str(checkout), "-DPRODUCTION=" + str(production),
-                "-DFACES=" + str(ROOT), f"-DXIAOZHI_V26={int(current)}", "-DCMAKE_BUILD_TYPE=Debug"], check=True)
+                "-DFACES=" + str(ROOT), f"-DXIAOZHI_V26={int(current)}", f"-DFACES_CANONICAL={int(a.canonical_board)}", "-DCMAKE_BUILD_TYPE=Debug"], check=True)
 subprocess.run([a.cmake, "--build", str(build), "-j", "4"], check=True)
 subprocess.run([str(build / "adapter_test")], check=True)
