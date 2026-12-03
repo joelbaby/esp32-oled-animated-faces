@@ -7,6 +7,9 @@
 #include <future>
 #include <iostream>
 #include <thread>
+#ifdef FACES_CANONICAL_ADAPTER
+#include "mcp_server.h"
+#endif
 
 static uint32_t clock_ms = 0;
 static uint32_t Clock() { return clock_ms; }
@@ -76,6 +79,18 @@ int main() {
     lv_init();
     lv_tick_set_cb(Clock);
     auto* display = Create();
+#ifdef FACES_CANONICAL_ADAPTER
+    assert(McpServer::GetInstance().registrations == 1);
+    assert(McpServer::GetInstance().Invoke("self.display.preview_expression", "sad"));
+    display->SetAnimatedFacesVisible(false);
+    display->SetPowerSaveMode(true);
+    esp_lcd_panel_disp_on_off(&fake_port::panel_handle, false);
+    assert(display->RestoreDisplayVisibility());
+    assert(fake_port::panel_on && fake_recovery::contrast == 127);
+    assert(!lv_timer_get_paused(Timer(display)));
+    assert(display->SetEmotion("neutral"));
+    Pump(3001); FaceNow(display);
+#endif
     auto status = std::vector<uint8_t>(fake_port::panel.begin(), fake_port::panel.begin() + 16 * 128);
     unsigned lit = 0; for (auto bit : status) lit += bit;
     assert(lit > 5);

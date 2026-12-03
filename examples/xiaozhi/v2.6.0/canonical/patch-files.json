@@ -1,0 +1,14 @@
+{
+  "main/CMakeLists.txt": {
+    "before": "b3c1c3a28d7a684211790ef2d2411fffa1228c4b9d0f7aae5dc87a0ba09e4769",
+    "after": "7476c53d650fd7fb32676ba61838940d8468657d535b2d310e831e2183b2fda9"
+  },
+  "main/display/oled_display.cc": {
+    "before": "39991aaa16155625fbb87fce0ac72b2d5e4489e6191d7ec1fdd37fb05e409bbb",
+    "after": "886cd4feca8d038f4b6c6af9cab9f479b5690cfaf516aa09840a3b053640720a"
+  },
+  "main/display/oled_display.h": {
+    "before": "127464cece799d812a9b1c1c8a07de5b797a7f3b0d8d295fe20aa4c4f9061c47",
+    "after": "8251460c30b211f5e900b2cd7b5259ec1dd6f09e46f7ffdeb40f03030dc6eabc"
+  }
+}

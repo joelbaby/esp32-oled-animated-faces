@@ -16,3 +16,7 @@ target_compile_features(adapter_test PRIVATE cxx_std_17)
 target_compile_options(adapter_test PRIVATE -Wall -Wextra -Wno-unused-parameter -fsanitize=undefined -fno-sanitize-recover=all)
 target_link_options(adapter_test PRIVATE -fsanitize=undefined)
 target_link_libraries(adapter_test PRIVATE lvgl::lvgl m)
+
+if(FACES_CANONICAL)
+    target_compile_definitions(adapter_test PRIVATE FACES_CANONICAL_ADAPTER)
+endif()

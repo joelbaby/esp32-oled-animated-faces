@@ -199,9 +199,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checkout", type=Path)
     parser.add_argument("--target", choices=("esp32c3", "esp32s3"))
+    parser.add_argument("--canonical-board", action="store_true")
+    parser.add_argument("--remove", action="store_true", help="Remove the canonical adapter")
     options = parser.parse_args()
     try:
-        install(options.checkout.resolve(), options.target)
+        if options.canonical_board:
+            if options.target != "esp32c3":
+                raise InstallError("Canonical board adapter requires --target esp32c3")
+            from canonical_board import install as install_canonical
+            install_canonical(options.checkout.resolve(), options.remove)
+        elif options.remove:
+            raise InstallError("Removal is supported only for the canonical adapter")
+        else:
+            install(options.checkout.resolve(), options.target)
     except (InstallError, OSError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{error}\n")
 
