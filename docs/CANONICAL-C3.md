@@ -23,7 +23,7 @@ unchanged. They are not the wiring authority for this new profile.
 ## Exact draft integration inputs
 
 Board owner: https://github.com/joelbaby/esp32-board-support.git at
-945985ff2e268b5a40caf74fadc57308a3aa71c6.
+ef48675905cecd0264e68b89d767b406b897b073.
 Faces adapter source: ff01f771f3706f8cb92fb017e1532e8ffc9e5f1e.
 These are exact source candidates; remote availability is verified at draft delivery.
 The compatibility record is documentation metadata and does not change installed firmware.
